@@ -60,3 +60,5 @@ def health():
         "servicio": "api",
         "entorno": os.getenv("APP_ENV", "development")
     }), 200
+
+# Validacion del pipeline mediante Pull Request
