@@ -1,0 +1,83 @@
+
+services:
+
+  # Servicio API para el catalogo documental
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+
+    # Puerto interno sin publicacion al anfitrion
+    expose:
+      - "5000"
+
+    # Variables de entorno
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+
+    # Red de comunicacion entre servicios
+    networks:
+      - devops-net
+
+    # Politica de reinicio
+    restart: unless-stopped
+
+    # Comprobar disponibilidad de la API
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Servicio frontend basado en Nginx
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+
+    # Publicar el servicio web
+    ports:
+      - "8080:80"
+
+    # Esperar disponibilidad de la API
+    depends_on:
+      api:
+        condition: service_healthy
+
+    # Utilizar la red compartida
+    networks:
+      - devops-net
+
+    # Volumen administrado por Docker para Nginx
+    volumes:
+      - nginx-cache:/var/cache/nginx
+
+    # Politica de reinicio
+    restart: unless-stopped
+
+    # Comprobar disponibilidad mediante el proxy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - --spider
+        - http://127.0.0.1/health
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# Definicion de la red propia
+networks:
+  devops-net:
+    driver: bridge
+
+# Definicion del volumen
+volumes:
+  nginx-cache:

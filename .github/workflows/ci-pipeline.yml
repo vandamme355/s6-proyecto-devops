@@ -1,0 +1,96 @@
+name: CI Pipeline - DevOps S6
+
+# Eventos que activan el pipeline
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Permisos minimos
+permissions:
+  contents: read
+
+jobs:
+
+  integracion-continua:
+    name: Validacion, Build y Test
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # Descargar el repositorio
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      # Preparar variables de entorno
+      - name: Configurar entorno
+        run: cp .env.example .env
+
+      # Validar la infraestructura declarativa
+      - name: Validar Docker Compose
+        run: docker compose config
+
+      # Construir las imagenes
+      - name: Build de frontend y API
+        run: docker compose build
+
+      # Ejecutar pruebas unitarias
+      - name: Test de API Flask
+        run: |
+          docker compose run --rm --no-deps \
+            -v "${{ github.workspace }}/api:/tests-project:ro" \
+            -w /tests-project \
+            api python -m unittest discover -s tests -v
+
+      # Iniciar servicios para pruebas de integracion
+      - name: Levantar entorno de pruebas
+        run: docker compose up -d --wait --wait-timeout 120
+
+      # Verificar estado de los contenedores
+      - name: Verificar servicios
+        run: docker compose ps
+
+      # Probar endpoint de disponibilidad
+      - name: Test endpoint health
+        run: |
+          curl --fail --silent --show-error \
+            http://localhost:8080/health \
+            | python3 -c "import sys,json; d=json.load(sys.stdin); assert d['status']=='ok'; print(d)"
+
+      # Probar endpoint contextual
+      - name: Test endpoint documentos
+        run: |
+          curl --fail --silent --show-error \
+            http://localhost:8080/api/documentos \
+            | python3 -c "import sys,json; d=json.load(sys.stdin); assert isinstance(d,list) and len(d)==6; print(d)"
+
+      # Mostrar registros para diagnostico
+      - name: Revisar logs
+        if: always()
+        run: docker compose logs --no-color
+
+      # Eliminar entorno temporal
+      - name: Limpiar entorno de pruebas
+        if: always()
+        run: docker compose down
+
+  deploy-simulado:
+    name: Deploy simulado
+    runs-on: ubuntu-latest
+
+    # Ejecutar solo si las validaciones fueron exitosas
+    needs: integracion-continua
+
+    steps:
+
+      - name: Simular despliegue controlado
+        run: |
+          echo "Validaciones y pruebas exitosas"
+          echo "Version preparada para despliegue local"
+          echo "Comando de despliegue:"
+          echo "docker compose up -d --build"
+          echo "Comando de verificacion:"
+          echo "docker compose ps"
+          echo "Servicio disponible en http://localhost:8080"
+          echo "No se realiza publicacion en servidores externos"

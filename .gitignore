@@ -1,0 +1,13 @@
+# Excluir variables de entorno locales
+.env
+.env.*
+!.env.example
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Configuracion local del editor
+.vscode/

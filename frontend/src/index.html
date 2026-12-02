@@ -1,0 +1,247 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Portal de Documentos Administrativos</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            color: #1e293b;
+        }
+
+        header {
+            background: #123b32;
+            color: white;
+            padding: 25px;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+
+        section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px #00000010;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background: #123b32;
+            color: white;
+        }
+
+        input, select {
+            padding: 10px;
+            margin: 10px 5px 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        .activo {
+            color: green;
+            font-weight: bold;
+        }
+
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+
+        .tabla {
+            overflow-x: auto;
+        }
+
+        footer {
+            text-align: center;
+            color: #64748b;
+            padding: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Portal de Documentos Administrativos</h1>
+    <p>Catálogo documental - DevOps Semana 6</p>
+</header>
+
+<main>
+
+    <section>
+        <h2>Estado del servicio</h2>
+        <p id="estado">Verificando API...</p>
+    </section>
+
+    <section>
+        <h2>Catálogo de documentos</h2>
+
+        <input id="buscar"
+               placeholder="Buscar documento...">
+
+        <select id="categoria">
+            <option value="">Todas las categorías</option>
+        </select>
+
+        <p id="total"></p>
+
+        <div class="tabla">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Documento</th>
+                        <th>Categoría</th>
+                        <th>Versión</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+
+                <tbody id="documentos"></tbody>
+            </table>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    IACC 2026 | DevOps Semana 6 |
+    Datos simulados para fines académicos
+</footer>
+
+<script>
+let documentos = [];
+
+// Consultar endpoints mediante Nginx
+async function consultar(ruta) {
+    const respuesta = await fetch(ruta);
+
+    if (!respuesta.ok) {
+        throw new Error("Error HTTP: " + respuesta.status);
+    }
+
+    return respuesta.json();
+}
+
+// Verificar disponibilidad de la API
+async function verificarServicio() {
+    const estado = document.getElementById("estado");
+
+    try {
+        const datos = await consultar("/health");
+
+        estado.textContent = datos.status === "ok"
+            ? "API operativa"
+            : "API no disponible";
+
+        estado.className = datos.status === "ok"
+            ? "activo"
+            : "error";
+
+    } catch {
+        estado.textContent = "API no disponible";
+        estado.className = "error";
+    }
+}
+
+// Obtener documentos desde la API
+async function cargarDocumentos() {
+    try {
+        documentos = await consultar("/api/documentos");
+
+        const categorias = [...new Set(
+            documentos.map(d => d.categoria)
+        )];
+
+        const selector = document.getElementById("categoria");
+
+        categorias.forEach(categoria => {
+            const opcion = document.createElement("option");
+
+            opcion.value = categoria;
+            opcion.textContent = categoria;
+
+            selector.appendChild(opcion);
+        });
+
+        mostrarDocumentos();
+
+    } catch {
+        document.getElementById("total").textContent =
+            "Error al consultar el catálogo";
+    }
+}
+
+// Mostrar y filtrar documentos
+function mostrarDocumentos() {
+    const busqueda = document.getElementById("buscar")
+        .value.toLowerCase();
+
+    const categoria =
+        document.getElementById("categoria").value;
+
+    const tabla =
+        document.getElementById("documentos");
+
+    tabla.replaceChildren();
+
+    const filtrados = documentos.filter(d =>
+        d.nombre.toLowerCase().includes(busqueda) &&
+        (!categoria || d.categoria === categoria)
+    );
+
+    filtrados.forEach(d => {
+        const fila = document.createElement("tr");
+
+        [d.id, d.nombre, d.categoria, d.version, d.estado]
+            .forEach(valor => {
+                const celda = document.createElement("td");
+
+                celda.textContent = valor;
+                fila.appendChild(celda);
+            });
+
+        tabla.appendChild(fila);
+    });
+
+    document.getElementById("total").textContent =
+        "Documentos encontrados: " + filtrados.length;
+}
+
+// Eventos de búsqueda y filtrado
+document.getElementById("buscar")
+    .addEventListener("input", mostrarDocumentos);
+
+document.getElementById("categoria")
+    .addEventListener("change", mostrarDocumentos);
+
+// Carga inicial
+verificarServicio();
+cargarDocumentos();
+
+// Comprobar disponibilidad cada 30 segundos
+setInterval(verificarServicio, 30000);
+</script>
+
+</body>
+</html>
